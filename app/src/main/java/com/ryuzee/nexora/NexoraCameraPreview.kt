@@ -810,7 +810,7 @@ class NexoraCameraPreview(
                             builder.addTarget(cameraTarget)
                             CameraControls.apply(
                                 builder, chars, current, controls, video = true,
-                                fpsRange = FpsRange(mode.fpsLower, mode.fps), frameRate = mode.fps
+                                fpsRange = FpsRange(mode.fpsLower, mode.fpsUpper), frameRate = mode.fps
                             )
                             applyStabilization(builder, chars, current, stab)
                             val request = builder.build()
