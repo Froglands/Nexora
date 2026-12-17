@@ -66,6 +66,10 @@ object VideoPlanner {
                 { -it.lower }
             ))
 
+    /** Constrained high-speed sessions require one of the exact advertised ranges. */
+    private fun pickHighSpeedRange(ranges: List<FpsRange>, fps: Int): FpsRange? =
+        ranges.filter { it.upper == fps }.maxByOrNull { it.lower }
+
     /**
      * Semua kombinasi yang benar-benar didukung kamera DAN encoder.
      * Dengan exposure manual, FPS diatur lewat frame duration sehingga AE range
@@ -88,7 +92,7 @@ object VideoPlanner {
             }
             // Sesi high speed tidak bisa dipakai bersama exposure manual.
             val fast = highSpeed.firstOrNull { it.width == w && it.height == h }
-            val range = fast?.let { pickFpsRange(it.ranges, fps) }
+            val range = fast?.let { pickHighSpeedRange(it.ranges, fps) }
             if (range != null && !manualExposure) VideoMode(name, w, h, fps, true, range.lower, range.upper) else null
         }
     }
