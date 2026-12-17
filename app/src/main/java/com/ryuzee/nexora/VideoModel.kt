@@ -40,7 +40,9 @@ data class VideoMode(
     val fps: Int,
     val highSpeed: Boolean,
     /** Kalau lebih kecil dari [fps], kamera boleh menurunkan FPS di tempat gelap. */
-    val fpsLower: Int
+    val fpsLower: Int,
+    /** Actual advertised AE/high-speed upper bound used in the capture request. */
+    val fpsUpper: Int = fps
 )
 
 object VideoPlanner {
@@ -82,12 +84,12 @@ object VideoPlanner {
             val regular = sizes.firstOrNull { it.width == w && it.height == h }
             if (regular != null && (regular.maxFps == 0.0 || regular.maxFps + 0.5 >= fps)) {
                 val range = if (manualExposure) FpsRange(fps, fps) else pickFpsRange(aeRanges, fps)
-                if (range != null) return@mapNotNull VideoMode(name, w, h, fps, false, range.lower)
+                if (range != null) return@mapNotNull VideoMode(name, w, h, fps, false, range.lower, range.upper)
             }
             // Sesi high speed tidak bisa dipakai bersama exposure manual.
             val fast = highSpeed.firstOrNull { it.width == w && it.height == h }
             val range = fast?.let { pickFpsRange(it.ranges, fps) }
-            if (range != null && !manualExposure) VideoMode(name, w, h, fps, true, range.lower) else null
+            if (range != null && !manualExposure) VideoMode(name, w, h, fps, true, range.lower, range.upper) else null
         }
     }
 
