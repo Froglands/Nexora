@@ -37,9 +37,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.DisposableEffect
 
-private val Bg = Color(0xFF080A0F)
-private val Panel = Color(0xFF151923)
-private val Accent = Color(0xFFB7F36B)
+private val Bg = Color(0xFF000000)
+private val Panel = Color(0xFF171717)
+private val Accent = Color(0xFF8AB4F8)
 
 @Composable
 fun NexoraApp(hasCameraPermission: Boolean) {
@@ -249,24 +249,16 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("NEXORA", color = Color.White, fontSize = 25.sp)
-                    Text(
-                        "CAPTURE BEYOND LIMITS",
-                        color = Accent,
-                        fontSize = 9.sp,
-                        letterSpacing = 2.sp
-                    )
+                    Text("NEXORA", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Text(activeLens?.label?.uppercase() ?: "CAMERA", color = Color.LightGray,
+                        fontSize = 10.sp, letterSpacing = 1.sp)
                 }
-
-                TextButton(onClick = { settingsOpen = true }) {
-                    Text("SETTINGS", color = Accent, fontSize = 11.sp)
+                Surface(color = Color(0xFF202124), shape = RoundedCornerShape(22.dp)) {
+                    TextButton(onClick = { diagnosticsOpen = true }) { Text("⌁", color = Color.White, fontSize = 17.sp) }
                 }
-
-                TextButton(onClick = { diagnosticsOpen = true }) {
-                    Text("DIAGNOSTICS", color = Accent, fontSize = 11.sp)
+                Surface(color = Color(0xFF202124), shape = RoundedCornerShape(22.dp)) {
+                    TextButton(onClick = { settingsOpen = true }) { Text("⚙", color = Color.White, fontSize = 17.sp) }
                 }
-
-                Text("v0.6.0", color = Color.Gray, fontSize = 11.sp)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -452,15 +444,21 @@ fun NexoraApp(hasCameraPermission: Boolean) {
             }
 
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                Modifier.fillMaxWidth().background(Color(0xFF171717), RoundedCornerShape(28.dp)).padding(4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("NIGHT", "PHOTO", "VIDEO", "PRO").forEach {
-                    TextButton(onClick = {
-                        mode = it
-                        if (it != "PHOTO" && it != "PRO") rawEnabled = false
-                    }) {
-                        Text(it, color = if (mode == it) Accent else Color.LightGray)
+                listOf("NIGHT", "PHOTO", "VIDEO", "PRO").forEach { item ->
+                    val selected = mode == item
+                    Surface(color = if (selected) Color(0xFF3C4043) else Color.Transparent,
+                        shape = RoundedCornerShape(24.dp)) {
+                        TextButton(onClick = {
+                            mode = item
+                            if (item != "PHOTO" && item != "PRO") rawEnabled = false
+                        }) {
+                            Text(item, color = if (selected) Color.White else Color.LightGray,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        }
                     }
                 }
             }
@@ -489,10 +487,27 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                 Text(
                     "$modeText • $videoCodec • ${effectiveStab.title}" +
                         if (audioEnabled) " • AAC" else " • TANPA AUDIO",
-                    color = Accent,
+                    color = Color.White,
                     fontSize = 10.sp,
-                    modifier = Modifier.padding(8.dp)
+                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                 )
+                val availableRates = videoCapability.modes
+                    .filter { it.resolution == videoResolution }
+                    .map { it.fps }.distinct().sorted()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    availableRates.filter { it in listOf(24, 30, 60, 120) }.forEach { rate ->
+                        val selected = videoFps == rate
+                        Surface(color = if (selected) Color(0xFF3C4043) else Color.Transparent,
+                            shape = RoundedCornerShape(18.dp)) {
+                            TextButton(onClick = { videoFps = rate; applyCaptureConfig() },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                                Text("$rate FPS", color = if (selected) Accent else Color.LightGray, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    TextButton(onClick = { settingsOpen = true }) { Text("⚙", color = Color.LightGray) }
+                }
                 if (isRecording && audioEnabled) AudioMeter(audioLevel)
                 if (isRecording && effectiveStab == StabMode.GYRO) {
                     Text(
@@ -691,8 +706,8 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                             SettingChoice("Resolution", videoResolution, resolutions) {
                                 videoResolution = it; applyCaptureConfig()
                             }
-                            val rates = modes.filter { it.resolution == effectiveMode?.resolution }
-                                .map { "${it.fps} FPS" }
+                            val rates = modes.filter { it.resolution == videoResolution }
+                                .map { it.fps }.distinct().sorted().map { "${it} FPS" }
                             SettingChoice("Frame rate", "$videoFps FPS", rates) {
                                 videoFps = it.substringBefore(" ").toInt(); applyCaptureConfig()
                             }
