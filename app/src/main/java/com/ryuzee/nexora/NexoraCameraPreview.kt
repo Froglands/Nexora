@@ -655,18 +655,42 @@ class NexoraCameraPreview(
     private fun applyStabilization(
         builder: CaptureRequest.Builder,
         chars: CameraCharacteristics,
+        target: Lens,
         mode: StabMode
     ) {
+        val physicalId = target.physicalId
+        val eisModes = chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+            ?.toSet().orEmpty()
+        val oisModes = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+            ?.toSet().orEmpty()
+
+        // On logical multi-camera devices, the selected output may be routed to a
+        // physical camera. In that case stabilization keys must be sent as physical
+        // request keys; builder.set() only configures the logical camera request.
         val eis = if (mode == StabMode.EIS) CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON
             else CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF
-        if (chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)?.contains(eis) == true) {
-            builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, eis)
+        if (eis in eisModes) {
+            if (physicalId != null && Build.VERSION.SDK_INT >= 28) {
+                builder.setPhysicalCameraKey(
+                    CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, eis, physicalId
+                )
+            } else {
+                builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, eis)
+            }
         }
-        // OIS dimatikan untuk GYRO EIS: pergeseran lensanya tidak terlihat oleh gyroscope.
+
+        // OIS and EIS are mutually exclusive here. Disable OIS for gyro/EIS so
+        // gyro integration does not fight with lens-shift compensation.
         val ois = if (mode == StabMode.OIS) CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON
             else CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF
-        if (chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)?.contains(ois) == true) {
-            builder.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, ois)
+        if (ois in oisModes) {
+            if (physicalId != null && Build.VERSION.SDK_INT >= 28) {
+                builder.setPhysicalCameraKey(
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, ois, physicalId
+                )
+            } else {
+                builder.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, ois)
+            }
         }
     }
 
@@ -788,7 +812,7 @@ class NexoraCameraPreview(
                                 builder, chars, current, controls, video = true,
                                 fpsRange = FpsRange(mode.fpsLower, mode.fps), frameRate = mode.fps
                             )
-                            applyStabilization(builder, chars, stab)
+                            applyStabilization(builder, chars, current, stab)
                             val request = builder.build()
                             if (configured is CameraConstrainedHighSpeedCaptureSession) {
                                 configured.setRepeatingBurst(
