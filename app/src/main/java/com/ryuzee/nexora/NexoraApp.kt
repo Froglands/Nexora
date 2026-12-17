@@ -115,7 +115,7 @@ fun NexoraApp(hasCameraPermission: Boolean) {
 
     var photoQuality by remember { mutableIntStateOf(prefs.getInt("photo_quality", 95)) }
     var photoTimer by remember { mutableIntStateOf(prefs.getInt("photo_timer", 0)) }
-    var gridEnabled by remember { mutableStateOf(prefs.getBoolean("grid_enabled", false)) }
+    var gridEnabled by remember { mutableStateOf(prefs.getBoolean("grid_enabled", true)) }
 
     fun persistSettings() {
         prefs.edit()
@@ -240,34 +240,15 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                 .fillMaxSize()
                 .background(Bg)
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("NEXORA", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                    Text(activeLens?.label?.uppercase() ?: "CAMERA", color = Color.LightGray,
-                        fontSize = 10.sp, letterSpacing = 1.sp)
-                }
-                Surface(color = Color(0xFF202124), shape = RoundedCornerShape(22.dp)) {
-                    TextButton(onClick = { diagnosticsOpen = true }) { Text("⌁", color = Color.White, fontSize = 17.sp) }
-                }
-                Surface(color = Color(0xFF202124), shape = RoundedCornerShape(22.dp)) {
-                    TextButton(onClick = { settingsOpen = true }) { Text("⚙", color = Color.White, fontSize = 17.sp) }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
+            // GCam-style: preview edge-to-edge, no header card or inset margins.
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color(0xFF10141D), RoundedCornerShape(24.dp))
+                    .background(Color.Black)
             ) {
                 if (hasCameraPermission && lenses.isNotEmpty()) {
                     AndroidView(
@@ -353,8 +334,25 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                     )
                 }
 
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(color = Color(0x99000000), shape = RoundedCornerShape(24.dp)) {
+                        TextButton(onClick = { diagnosticsOpen = true }) {
+                            Text("⌁  ${activeLens?.label ?: "CAMERA"}", color = Color.White, fontSize = 11.sp)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = Color(0x99000000), shape = RoundedCornerShape(24.dp)) {
+                            TextButton(onClick = { settingsOpen = true }) { Text("⚙", color = Color.White, fontSize = 19.sp) }
+                        }
+                    }
+                }
+
                 Column(
-                    Modifier.align(Alignment.TopStart).padding(12.dp)
+                    Modifier.align(Alignment.TopStart).padding(top = 62.dp, start = 12.dp)
                 ) {
                     Surface(
                         color = Color(0xCC000000),
@@ -407,10 +405,8 @@ fun NexoraApp(hasCameraPermission: Boolean) {
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 0.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -444,7 +440,7 @@ fun NexoraApp(hasCameraPermission: Boolean) {
             }
 
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF171717), RoundedCornerShape(28.dp)).padding(4.dp),
+                Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
