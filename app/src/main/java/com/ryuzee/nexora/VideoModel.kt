@@ -52,9 +52,17 @@ object VideoPlanner {
     )
     val FPS = listOf(24, 25, 30, 48, 50, 60, 90, 120, 240)
 
-    /** Hanya range yang batas atasnya persis [fps], dengan batas bawah setinggi mungkin. */
+    /**
+     * Prefer a fixed-rate range. Some HALs only expose variable ranges such as
+     * 30-60; those still support a 60 FPS target and must not disappear.
+     */
     fun pickFpsRange(ranges: List<FpsRange>, fps: Int): FpsRange? =
-        ranges.filter { it.upper == fps }.maxByOrNull { it.lower }
+        ranges.filter { it.lower <= fps && it.upper >= fps }
+            .minWithOrNull(compareBy<FpsRange>(
+                { if (it.lower == fps && it.upper == fps) 0 else 1 },
+                { it.upper - it.lower },
+                { -it.lower }
+            ))
 
     /**
      * Semua kombinasi yang benar-benar didukung kamera DAN encoder.
