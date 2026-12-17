@@ -56,7 +56,13 @@ object VideoSupport {
     fun query(context: Context, lens: Lens, codec: String, manualExposure: Boolean): VideoCapability {
         return try {
             val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val chars = manager.getCameraCharacteristics(lens.physicalId ?: lens.openId)
+            // Stream map dan constrained-high-speed selalu diambil dari logical/open ID.
+            // Pada multi-camera, physical ID sering tidak mengiklankan high-speed map,
+            // meskipun logical camera menyediakan 1080p60/120.
+            val chars = manager.getCameraCharacteristics(lens.openId)
+            val physicalChars = lens.physicalId?.let {
+                try { manager.getCameraCharacteristics(it) } catch (_: Exception) { null }
+            } ?: chars
             val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: return VideoCapability(gyroBlocker = "Kamera tidak melaporkan ukuran stream")
 
@@ -109,12 +115,13 @@ object VideoSupport {
             VideoCapability(
                 modes = modes,
                 codecs = codecs.ifEmpty { listOf("H264") },
-                hasOis = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+                hasOis = (physicalChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+                    ?: chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION))
                     ?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true,
                 hasEis = chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
                     ?.contains(CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true,
                 gyroBlocker = gyroBlocker,
-                controls = ControlSupport.read(chars)
+                controls = ControlSupport.read(physicalChars)
             )
         } catch (e: Exception) {
             VideoCapability(gyroBlocker = "Gagal membaca kemampuan: ${e.message}")
