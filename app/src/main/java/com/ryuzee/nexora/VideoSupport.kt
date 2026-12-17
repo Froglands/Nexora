@@ -8,6 +8,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.media.MediaCodec
+import android.media.MediaRecorder
 import android.media.MediaCodecList
 import android.media.MediaFormat
 
@@ -59,9 +60,22 @@ object VideoSupport {
             val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: return VideoCapability(gyroBlocker = "Kamera tidak melaporkan ukuran stream")
 
-            val sizes = map.getOutputSizes(MediaCodec::class.java).orEmpty().map { size ->
-                val duration = map.getOutputMinFrameDuration(MediaCodec::class.java, size)
-                SizeSupport(size.width, size.height, if (duration > 0) 1e9 / duration else 0.0)
+            // Recorder sizes are more consistently advertised than MediaCodec
+            // sizes on several vendor Camera2 implementations. Merge all valid outputs.
+            val outputSizes = linkedMapOf<Pair<Int, Int>, Double>()
+            listOf(MediaRecorder::class.java, MediaCodec::class.java, SurfaceTexture::class.java)
+                .forEach { outputClass ->
+                    map.getOutputSizes(outputClass).orEmpty().forEach { size ->
+                        val duration = try {
+                            map.getOutputMinFrameDuration(outputClass, size)
+                        } catch (_: Exception) { 0L }
+                        val maxFps = if (duration > 0L) 1_000_000_000.0 / duration else 0.0
+                        val key = size.width to size.height
+                        outputSizes[key] = maxOf(outputSizes[key] ?: 0.0, maxFps)
+                    }
+                }
+            val sizes = outputSizes.map { (size, maxFps) ->
+                SizeSupport(size.first, size.second, maxFps)
             }
             val aeRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                 .orEmpty().map { FpsRange(it.lower, it.upper) }
